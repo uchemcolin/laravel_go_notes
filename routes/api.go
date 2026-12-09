@@ -22,6 +22,8 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Post("/v1/forgot-password", api.ForgotPassword).
 		Middleware(middleware.ThrottlePerMinute(5))
 
+	route.Post("/v1/reset-password", api.ResetPassword).Middleware(middleware.ThrottlePerMinute(5))
+
 	route.Middleware(auth.Via(apitokens.User)).Group(func(route *routing.Router) {
 		route.Get("/v1/notes", apiv1.Index)
 		route.Post("/v1/notes", apiv1.Store)

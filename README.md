@@ -1,34 +1,307 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Laravel Notes — Go Backend
 
-## About Laravel
+A Laravel Go application that serves both an Inertia/Vue web interface and a JSON API v1.
+It includes authentication, notes CRUD, optional image uploads, password reset, and queued welcome emails.
 
-Laravel for Go is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/go/docs/routing).
-- Expressive [request validation](https://laravel.com/go/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/go/docs/session) and [cache](https://laravel.com/go/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/go/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/go/docs/migrations).
-- [Robust background job processing](https://laravel.com/go/docs/queues).
-- [Concurrent task management](https://laravel.com/go/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/go/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/go/docs/broadcasting).
-- Modern full-stack frontend integration with [Inertia](https://laravel.com/go/docs/inertia).
+## Table of Contents
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+1. Overview
+2. Requirements
+3. Quick Start
+4. Environment Variables
+5. Database
+6. Image Uploads
+7. Web Routes (Inertia)
+8. API v1 Reference
+9. Authentication
+10. Emails and Queues
+11. Project Structure
+12. Docker
+13. Testing
+14. Troubleshooting
+15. Screenshots
+16. License
 
-## Learning Laravel
+---
 
-Laravel for Go has extensive and thorough [documentation](https://laravel.com/go/docs), making it a breeze to get started with the framework. If you're new to Laravel for Go, start with the [installation guide](https://laravel.com/go/docs/installation).
+## 1. Overview
 
-## Code of Conduct
+The backend is built with Laravel Go (go.laravel.com).
+It provides:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+- Session-based authentication for the Inertia/Vue frontend.
+- Bearer-token authentication for the JSON API.
+- Notes CRUD with per-user ownership policies.
+- Optional image uploads (max 2MB, images only), with replace and remove support.
+- Password reset via email (queued).
+- Welcome email on registration (queued).
+- Token abilities (notes:read, notes:write) and 24-hour token expiry.
 
-## Security Vulnerabilities
+---
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## 2. Requirements
 
-## License
+- Go 1.27 or newer
+- Node.js 20 or newer
+- npm
+- SQLite (default) or PostgreSQL
+- A Resend API key (only if you want real email delivery)
 
-Laravel for Go is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+---
+
+## 3. Quick Start
+
+    cd notes_go
+    cp .env.example .env
+    # Edit .env (see section 4)
+    go run . migrate
+    laravel dev
+
+`laravel dev` starts:
+
+- the Go HTTP server
+- the queue worker
+- the Vite dev server
+
+Open http://localhost:8000
+
+---
+
+## 4. Environment Variables
+
+Minimal local setup:
+
+    APP_URL=http://localhost:8000
+    DATABASE_URL=sqlite:database/database.sqlite
+
+    MAIL_MAILER=log
+    MAIL_FROM_ADDRESS=hello@example.com
+    MAIL_FROM_NAME="Laravel Notes"
+    MAIL_QUEUE_CONNECTION=database
+    MAIL_QUEUE=default
+
+Notes:
+
+- MAIL_MAILER=log writes emails to the application log. Use this for local testing.
+- For real email, set MAIL_MAILER=resend and RESEND_API_KEY=re_xxx.
+- DATABASE_URL controls the database driver. SQLite uses `sqlite:path`. PostgreSQL uses `postgres://...`.
+
+---
+
+## 5. Database
+
+Run migrations:
+
+    go run . migrate
+
+Tables created include:
+
+- users (with api_token column required by the auth guard)
+- notes (with file_path column for uploads)
+- personal_access_tokens (API tokens)
+- sessions, cache, jobs (framework tables)
+
+To inspect SQLite:
+
+    sqlite3 database/database.sqlite
+    .tables
+    SELECT id, title, file_path FROM notes;
+
+---
+
+## 6. Image Uploads
+
+Uploads are stored under storage/app/public/notes.
+To make them accessible from the browser, create a symlink:
+
+    ln -s ../storage/app/public public/storage
+
+Images are then served at:
+
+    /storage/<file_path>
+
+Example: if file_path is `notes/abc123.jpg`, the URL is `/storage/notes/abc123.jpg`.
+
+Upload rules:
+
+- Images only (content-detected, not just extension)
+- Maximum 2MB
+- Optional per note
+- Replacing a file deletes the old one
+- Sending `remove_file=true` on update deletes the existing file
+
+---
+
+## 7. Web Routes (Inertia/Vue)
+
+Public:
+
+- GET  /register
+- POST /register
+- GET  /login
+- POST /login
+- POST /logout
+
+Guest-only:
+
+- GET  /forgot-password
+- POST /forgot-password
+- GET  /reset-password/{token}
+- POST /reset-password
+
+Authenticated:
+
+- GET    /notes
+- POST   /notes
+- GET    /notes/{id}
+- GET    /notes/{id}/edit
+- PUT    /notes/{id}
+- DELETE /notes/{id}
+
+---
+
+## 8. API v1 Reference
+
+Base URL: http://localhost:8000/api/v1
+
+Public endpoints:
+
+- POST /register
+  Body: { "name": "...", "email": "...", "password": "..." }
+  Returns: 201 with { id, name, email }
+
+- POST /tokens
+  Body: { "email": "...", "password": "...", "device_name": "..." }
+  Returns: { token: "<id>|<secret>", expires_at: "..." }
+
+- POST /forgot-password
+  Body: { "email": "..." }
+  Returns: { message: "..." }
+
+Protected endpoints (Authorization: Bearer <id>|<secret>):
+
+- GET /notes
+  Query: ?q=search&page=1
+  Returns: { data: { data: [...], links: [...], total: n }, total: n }
+
+- POST /notes
+  Body: multipart/form-data with title, body, optional file
+  Returns: the created note JSON
+
+- GET /notes/{id}
+  Returns: the note JSON
+
+- PUT /notes/{id}
+  Body: multipart/form-data with title, body, optional file, optional remove_file
+  Returns: the updated note JSON
+
+- DELETE /notes/{id}
+  Returns: 204 No Content
+
+Abilities:
+
+- notes:read required for GET
+- notes:write required for POST, PUT, DELETE
+
+Tokens expire after 24 hours.
+
+---
+
+## 9. Authentication
+
+Web: session-based. The auth.Session middleware loads the user before each handler.
+
+API: bearer tokens in the format `{id}|{secret}`.
+The guard parses the id, looks up the personal_access_tokens row, compares the SHA-256 hash of the secret, checks expiry, updates last_used_at, and returns the user.
+
+---
+
+## 10. Emails and Queues
+
+Emails are queued and sent by the worker started by `laravel dev`.
+
+- Welcome email: queued on registration.
+- Password reset: queued by auth.SendResetLink.
+
+Templates:
+
+- resources/views/mails/welcome.html (inline CSS for email client compatibility)
+
+If MAIL_MAILER=log, emails appear in the application log instead of being sent.
+
+---
+
+## 11. Project Structure
+
+    app/
+      handlers/
+        auth/        register, login, logout
+        notes/       web notes CRUD
+        passwords/   forgot/reset password
+        api/         API handlers (tokens, register)
+        api/v1/      API notes CRUD
+        api/apitokens/ guard and ability check
+      models/        User, Note, PersonalAccessToken
+      policies/      NotePolicy
+      mails/         Welcome mailable
+    database/
+      migrations/    schema
+    resources/
+      js/
+        app.ts       Inertia entry
+        pages/       Vue pages (Auth, Notes)
+      views/
+        mails/       email templates
+    routes/
+      web.go         Inertia routes
+      api.go         API routes
+    storage/
+      app/public/    uploaded files
+
+---
+
+## 12. Docker
+
+Build:
+
+    docker build -t notes-go .
+
+Run with persistent database and uploads:
+
+    docker run --rm -p 8000:8000 \
+      -v $(pwd)/database:/app/database \
+      -v $(pwd)/storage/app/public:/app/storage/app/public \
+      --env-file .env \
+      notes-go
+
+Inside the container, SERVER_HOST=0.0.0.0 is set so the app is reachable.
+
+---
+
+## 13. Testing
+
+Run Go tests:
+
+    go test ./...
+
+Run the PHPUnit-equivalent feature tests (if present):
+
+    go test ./tests/feature/...
+
+---
+
+## 14. Troubleshooting
+
+- 404 on /storage: create the symlink (section 6).
+- 500 on /notes: ensure the notes table has a file_path column and users has api_token. Run migrations.
+- 401 on API calls: the token is missing or expired. Request a new token via POST /tokens.
+- Emails not sending: use MAIL_MAILER=log and check the queue worker is running.
+- Port 8000 already in use: lsof -ti:8000 | xargs kill -9, then restart.
+
+---
+
+## 15. License
+
+MIT

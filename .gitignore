@@ -7,3 +7,10 @@
 .env
 /storage/framework/air
 /storage/framework/air-queue
+
+# Ignore any files or folders whose names start with "____"
+____*
+
+# Ignore all SQLite database files inside database folder and sub folders inside there
+database/*.sqlite
+database/**/*.sqlite

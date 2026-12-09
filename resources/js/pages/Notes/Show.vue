@@ -1,5 +1,5 @@
 <!--
-  Note detail page with edit and delete actions.
+  Note detail page with image, edit, and delete actions.
 -->
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3'
@@ -8,6 +8,7 @@ interface Note {
   id: number
   title: string
   body: string
+  file_path?: string   // <-- add this
   created_at: string
   updated_at: string
 }
@@ -16,7 +17,6 @@ const props = defineProps<{
   note: Note
 }>()
 
-// Delete the note after confirmation, then redirect to /notes.
 const destroy = () => {
   if (confirm('Are you sure you want to delete this note?')) {
     router.delete(`/notes/${props.note.id}`)
@@ -41,6 +41,14 @@ const destroy = () => {
             {{ props.note.body }}
           </p>
 
+          <!-- Image, shown only when file_path exists -->
+          <img
+            v-if="props.note.file_path"
+            :src="`/storage/${props.note.file_path}`"
+            alt="Note image"
+            class="w-full max-w-md h-auto rounded-lg shadow mt-4 object-contain"
+          />
+
           <div class="divider"></div>
 
           <p class="text-xs text-base-content/50">
@@ -50,7 +58,6 @@ const destroy = () => {
             Updated: {{ new Date(props.note.updated_at).toLocaleString() }}
           </p>
 
-          <!-- Actions -->
           <div class="flex gap-2 mt-4">
             <Link :href="`/notes/${props.note.id}/edit`" class="btn btn-sm btn-outline">
               Edit

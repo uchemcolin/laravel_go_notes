@@ -88,7 +88,7 @@ const submit = () => {
               <img
                 :src="`/storage/${props.note.file_path}`"
                 alt="Note image"
-                class="max-w-xs rounded-lg shadow"
+                class="w-full max-w-md h-auto rounded-lg shadow mb-3 object-contain"
               />
             </div>
 
