@@ -1,17 +1,23 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3'
 
+// Define the component props received from the backend.
+// The reset token and email address are supplied by the password reset link.
 const props = defineProps<{
   token: string
   email: string
 }>()
 
+// Initialize the password reset form with the provided token and email.
+// The password field starts empty and will be filled in by the user.
 const form = useForm({
   token: props.token,
   email: props.email,
   password: '',
 })
 
+// Submit the password reset form to the backend.
+// Inertia handles the request, validation errors, and processing state.
 const submit = () => {
   form.post('/reset-password')
 }

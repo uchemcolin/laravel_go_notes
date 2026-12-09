@@ -302,6 +302,9 @@ Run the PHPUnit-equivalent feature tests (if present):
 
 ---
 
-## 15. License
+## 15. Connect
 
-MIT
+- LinkedIn: https://www.linkedin.com/in/tochukwu-uchem-802888144/
+- Website: https://uchemtochukwu.netlify.app/
+- GitHub: https://github.com/uchemcolin
+- GitLab: https://gitlab.com/uchemcolin
